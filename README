@@ -1,0 +1,59 @@
+ добавлена отдельная Mongo-имплементация сервиса, все обращения к базе — async, сервер корректно стартует/останавливается, конфиг через .env.
+
+src/db/book.model.ts
+
+BookMongooseSchema, BookDbModel — схема и модель Mongoose для книги (поля: title, author, genre, status, pickList, timestamps). База Mongo теперь реальная.
+
+src/services/libService.ts
+
+интерфейс LibService (не менялся) — контракт сервиса.
+
+src/services/libServiceImplMongo.ts (НОВЫЙ)
+
+addBook(book): Promise<boolean> — await BookDbModel.create(...), конфликт по id/уникальности.
+
+getAllBooks(): Promise<Book[]> — await BookDbModel.find().lean().
+
+getBooksByGenre(genre): Promise<Book[]> — await BookDbModel.find({ genre }).lean().
+
+pickUpBook(id, reader): Promise<void> — проверка status, push записи в pickList, save().
+
+returnBook(id): Promise<void> — меняем status, ставим return_date последней записи, save().
+
+removeBook(id): Promise<Book> — findByIdAndDelete.
+
+
+src/services/index.ts
+
+экспорт двух реализаций: libServiceEmbedded (память) и libServiceMongo (Mongo). Выбор реализации выше по флагу.
+
+src/controllers/bookControllerFunc.ts
+
+хэндлеры переделаны на async/await: getAllBooks, addBook, pickUpBook, returnBook, removeBook, getBooksByGenre — вызывают методы Mongo-сервиса, ловят ошибки через общий HttpError.
+
+src/config/mongo.ts
+
+connectMongo() — одноразовое подключение к Atlas через MONGO_URI, логи ошибок.
+
+src/main.ts
+
+загрузка env, await connectMongo() при USE_MONGO=true, запуск, graceful shutdown (закрываем HTTP и mongoose.connection).
+
+src/server.ts
+
+launchServer() — listen на 0.0.0.0 (работает в облаке), лог адреса.
+
+src/app.ts
+
+middleware, GET /health, (dev POST /__admin/shutdown), роуты /api.
+
+src/utils/tools.ts
+
+convertBookDtoToBook, getGenre — адаптер DTO и валидация жанра (как и было, совместимо с Mongo-версией).
+
+src/validation/joiSchemas.ts
+
+BookDtoSchema — проверка входа.
+
+
+
